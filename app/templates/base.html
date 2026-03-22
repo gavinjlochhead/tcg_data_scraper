@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}TCG Data Scraper{% endblock %}</title>
+  <style>
+    /* ── Reset & base ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      background: #0f1117;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+    a { color: #7eb6ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ── Layout ─────────────────────────────────────────────────────────── */
+    nav {
+      background: #1a1d2e;
+      border-bottom: 1px solid #2d3148;
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      height: 52px;
+      gap: 1.5rem;
+    }
+    nav .brand {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.02em;
+    }
+    nav .brand span { color: #7eb6ff; }
+    nav a { color: #a0aabe; font-size: 0.875rem; }
+    nav a:hover { color: #fff; text-decoration: none; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+
+    /* ── Cards / panels ─────────────────────────────────────────────────── */
+    .panel {
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .panel h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: #fff; }
+    .panel h3 { font-size: 0.875rem; font-weight: 600; margin-bottom: 0.75rem; color: #c0c8dd; }
+
+    /* ── Tables ─────────────────────────────────────────────────────────── */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid #2d3148; }
+    th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #7a849e; }
+    tr:hover td { background: #212540; }
+
+    /* ── Badges ─────────────────────────────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 12px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .badge-success  { background: #1a3a2a; color: #4caf88; }
+    .badge-error    { background: #3a1a1a; color: #cf6679; }
+    .badge-running  { background: #2a2a1a; color: #cfb847; }
+    .badge-info     { background: #1a2a3a; color: #7eb6ff; }
+    .badge-override { background: #3a1a3a; color: #cf88cf; font-size: 0.65rem; }
+
+    /* ── Buttons ─────────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-block;
+      padding: 0.4rem 0.9rem;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.85; text-decoration: none; }
+    .btn-primary { background: #3b5bdb; color: #fff; }
+    .btn-secondary { background: #2d3148; color: #c0c8dd; }
+    .btn-warning  { background: #7a4f00; color: #f0c040; }
+    .btn-sm { padding: 0.25rem 0.6rem; font-size: 0.75rem; }
+
+    /* ── Flash messages ──────────────────────────────────────────────────── */
+    .flash-list { list-style: none; margin-bottom: 1rem; }
+    .flash-list li {
+      padding: 0.6rem 1rem;
+      border-radius: 5px;
+      margin-bottom: 0.5rem;
+      font-size: 0.85rem;
+    }
+    .flash-success { background: #1a3a2a; color: #4caf88; border-left: 3px solid #4caf88; }
+    .flash-error   { background: #3a1a1a; color: #cf6679; border-left: 3px solid #cf6679; }
+    .flash-info    { background: #1a2a3a; color: #7eb6ff; border-left: 3px solid #7eb6ff; }
+    .flash-warning { background: #2a2a1a; color: #cfb847; border-left: 3px solid #cfb847; }
+
+    /* ── Forms ───────────────────────────────────────────────────────────── */
+    .form-row {
+      display: grid;
+      grid-template-columns: 200px 1fr auto;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #2d3148;
+    }
+    .form-row:last-child { border-bottom: none; }
+    label.field-label { font-size: 0.8rem; color: #8090b0; }
+    input[type="text"], input[type="number"], input[type="url"], textarea {
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 4px;
+      color: #e0e0e0;
+      padding: 0.4rem 0.6rem;
+      font-size: 0.85rem;
+      width: 100%;
+    }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #3b5bdb;
+    }
+    .lock-col {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      color: #8090b0;
+      white-space: nowrap;
+    }
+    .lock-col input[type="checkbox"] { accent-color: #cf88cf; }
+    .overridden { background: #1f1228 !important; }
+
+    /* ── Pagination ──────────────────────────────────────────────────────── */
+    .pagination { display: flex; gap: 0.5rem; align-items: center; margin-top: 1rem; flex-wrap: wrap; }
+    .pagination a, .pagination span {
+      padding: 0.3rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      border: 1px solid #2d3148;
+    }
+    .pagination .current { background: #3b5bdb; color: #fff; border-color: #3b5bdb; }
+    .pagination a:hover { background: #212540; text-decoration: none; }
+
+    /* ── Search bar ─────────────────────────────────────────────────────── */
+    .search-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .search-bar input { flex: 1; }
+
+    /* ── Image thumb ─────────────────────────────────────────────────────── */
+    .card-thumb { width: 36px; height: 50px; object-fit: cover; border-radius: 3px; }
+
+    /* ── Stat grid ─────────────────────────────────────────────────────────── */
+    .stat-grid { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .stat { text-align: center; }
+    .stat .val { font-size: 1.4rem; font-weight: 700; color: #fff; }
+    .stat .lbl { font-size: 0.7rem; color: #7a849e; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* ── Misc ─────────────────────────────────────────────────────────────── */
+    .muted { color: #5a6480; }
+    .text-right { text-align: right; }
+    .mb1 { margin-bottom: 0.5rem; }
+    .flex { display: flex; }
+    .gap { gap: 0.75rem; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <span class="brand">TCG <span>Scraper</span></span>
+  <a href="{{ url_for('web.index') }}">Dashboard</a>
+</nav>
+
+<div class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <ul class="flash-list">
+        {% for category, message in messages %}
+          <li class="flash-{{ category }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</div>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

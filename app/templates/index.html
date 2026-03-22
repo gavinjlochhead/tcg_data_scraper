@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — TCG Scraper{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb1" style="margin-bottom:1rem;">
+  <h1 style="font-size:1.25rem;font-weight:700;color:#fff;">Dashboard</h1>
+</div>
+
+{% for game, data in games.items() %}
+<div class="panel">
+  <div class="flex items-center justify-between" style="margin-bottom:1rem;">
+    <h2 style="margin-bottom:0;">{{ game }}</h2>
+    <div class="flex gap items-center">
+      {% if data.last_run %}
+        <span class="badge badge-{{ 'success' if data.last_run.status == 'success' else 'error' if data.last_run.status == 'error' else 'running' }}">
+          {{ data.last_run.status }}
+        </span>
+        <span class="muted" style="font-size:0.75rem;">
+          last run: {{ data.last_run.started_at.strftime('%Y-%m-%d %H:%M') if data.last_run.started_at }}
+        </span>
+      {% else %}
+        <span class="badge badge-info">never run</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if data.sets %}
+  <table>
+    <thead>
+      <tr>
+        <th>Set Code</th>
+        <th>Set Name</th>
+        <th class="text-right">Cards</th>
+        <th class="text-right">Rows</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for set_code, set_name, card_count, row_count in data.sets %}
+      <tr>
+        <td><code style="font-size:0.78rem;color:#a0c8ff;">{{ set_code }}</code></td>
+        <td>{{ set_name }}</td>
+        <td class="text-right muted">{{ card_count }}</td>
+        <td class="text-right muted">{{ row_count }}</td>
+        <td class="text-right">
+          <a href="{{ url_for('web.set_detail', game=game, set_code=set_code) }}" class="btn btn-secondary btn-sm">View</a>
+          <a href="{{ url_for('web.trigger_set_scrape', game=game, set_code=set_code) }}"
+             class="btn btn-warning btn-sm"
+             onclick="return confirm('Re-scrape {{ set_code }}?')">Re-scrape</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted" style="font-style:italic;">No sets imported yet.</p>
+  {% endif %}
+
+  {% if data.recent_runs %}
+  <details style="margin-top:1rem;">
+    <summary style="cursor:pointer;font-size:0.8rem;color:#7a849e;">Recent runs</summary>
+    <table style="margin-top:0.5rem;">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Type</th>
+          <th>Trigger</th>
+          <th>Set</th>
+          <th>Status</th>
+          <th class="text-right">New</th>
+          <th class="text-right">Updated</th>
+          <th>Started</th>
+          <th class="text-right">Duration</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in data.recent_runs %}
+        <tr>
+          <td class="muted">{{ run.id }}</td>
+          <td>{{ run.run_type or '—' }}</td>
+          <td>{{ run.trigger or '—' }}</td>
+          <td><code style="font-size:0.78rem;">{{ run.set_code or 'all' }}</code></td>
+          <td>
+            <span class="badge badge-{{ 'success' if run.status == 'success' else 'error' if run.status == 'error' else 'running' }}">
+              {{ run.status }}
+            </span>
+          </td>
+          <td class="text-right">{{ run.cards_new }}</td>
+          <td class="text-right">{{ run.cards_updated }}</td>
+          <td class="muted" style="font-size:0.78rem;">{{ run.started_at.strftime('%m-%d %H:%M') if run.started_at }}</td>
+          <td class="text-right muted" style="font-size:0.78rem;">
+            {% if run.duration_seconds is not none %}
+              {{ "%.0f"|format(run.duration_seconds) }}s
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% if not games %}
+<div class="panel">
+  <p class="muted">No games registered. Check <code>app/scrapers/registry.py</code>.</p>
+</div>
+{% endif %}
+{% endblock %}

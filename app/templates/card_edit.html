@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Edit #{{ card.number }} {{ card.name }} — TCG Scraper{% endblock %}
+
+{% block content %}
+<div class="flex items-center gap" style="margin-bottom:1rem;">
+  <a href="{{ url_for('web.set_detail', game=card.game, set_code=card.set_code) }}" class="btn btn-secondary btn-sm">← Back to set</a>
+  <h1 style="font-size:1.1rem;font-weight:700;color:#fff;">
+    Edit card
+    <span style="color:#a0c8ff;">#{{ card.number }}</span>
+    {{ card.name }}
+    <span class="badge badge-info" style="font-size:0.75rem;">{{ card.variant }}</span>
+  </h1>
+</div>
+
+<div style="display:grid;grid-template-columns:140px 1fr;gap:1.5rem;align-items:start;">
+
+  <!-- Card image -->
+  <div>
+    {% if card.image_url %}
+      <img src="{{ card.image_url }}" alt="{{ card.name }}"
+           style="width:140px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.6);"
+           onerror="this.style.display='none'">
+    {% else %}
+      <div style="width:140px;height:195px;background:#1a1d2e;border-radius:8px;
+                  border:1px dashed #2d3148;display:flex;align-items:center;
+                  justify-content:center;color:#4a5470;font-size:0.75rem;">
+        No image
+      </div>
+    {% endif %}
+    <div style="margin-top:0.75rem;font-size:0.75rem;color:#5a6480;">
+      <div>Game: <strong style="color:#a0c8ff;">{{ card.game }}</strong></div>
+      <div>Set: <strong>{{ card.set_code }}</strong></div>
+      <div>Language: {{ card.language }}</div>
+      <div>ID: {{ card.id }}</div>
+      <div style="margin-top:0.5rem;">Last updated:<br>{{ card.last_updated.strftime('%Y-%m-%d %H:%M') if card.last_updated }}</div>
+    </div>
+  </div>
+
+  <!-- Edit form -->
+  <div class="panel" style="padding:0;">
+    <div style="padding:1rem 1.25rem;border-bottom:1px solid #2d3148;">
+      <p style="font-size:0.8rem;color:#7a849e;line-height:1.5;">
+        <strong style="color:#cf88cf;">Lock</strong> a field to protect it from being overwritten by the scheduled scraper.
+        Unlock it to let the next scrape update it automatically.
+      </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('web.card_edit', card_id=card.id) }}">
+
+      <!-- Header row -->
+      <div style="display:grid;grid-template-columns:200px 1fr auto;gap:0.75rem;
+                  padding:0.5rem 1.25rem;border-bottom:1px solid #2d3148;
+                  font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;color:#5a6480;">
+        <span>Field</span>
+        <span>Value</span>
+        <span style="white-space:nowrap;">Lock override</span>
+      </div>
+
+      {% for field, label in editable_fields %}
+      {% set is_overridden = field in (card.override_fields or []) %}
+      <div class="form-row {{ 'overridden' if is_overridden else '' }}" style="padding-left:1.25rem;padding-right:1.25rem;">
+        <label class="field-label" for="f_{{ field }}">
+          {{ label }}
+          {% if is_overridden %}
+            <span class="badge badge-override">locked</span>
+          {% endif %}
+        </label>
+
+        {% if field == 'image_url' %}
+          <input type="url" id="f_{{ field }}" name="{{ field }}"
+                 value="{{ getattr(card, field) or '' }}">
+        {% elif field in ('price_usd', 'price_usd_low', 'price_usd_high') %}
+          <input type="number" step="0.01" id="f_{{ field }}" name="{{ field }}"
+                 value="{{ getattr(card, field) if getattr(card, field) is not none else '' }}">
+        {% else %}
+          <input type="text" id="f_{{ field }}" name="{{ field }}"
+                 value="{{ getattr(card, field) or '' }}">
+        {% endif %}
+
+        <div class="lock-col">
+          <input type="checkbox" id="lock_{{ field }}" name="lock_{{ field }}"
+                 {{ 'checked' if is_overridden }}>
+          <label for="lock_{{ field }}">Lock</label>
+        </div>
+      </div>
+      {% endfor %}
+
+      <div style="padding:1rem 1.25rem;border-top:1px solid #2d3148;display:flex;gap:0.75rem;justify-content:flex-end;">
+        <a href="{{ url_for('web.set_detail', game=card.game, set_code=card.set_code) }}"
+           class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

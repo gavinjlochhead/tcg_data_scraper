@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}{{ set_code }} — TCG Scraper{% endblock %}
+
+{% block content %}
+<div class="flex items-center gap" style="margin-bottom:1rem;flex-wrap:wrap;">
+  <a href="{{ url_for('web.index') }}" class="btn btn-secondary btn-sm">← Dashboard</a>
+  <h1 style="font-size:1.1rem;font-weight:700;color:#fff;flex:1;">
+    <span style="color:#a0c8ff;">{{ game }}</span>
+    /
+    {{ set_code }}
+    {% if cards %}
+      <span class="muted" style="font-size:0.85rem;font-weight:400;">
+        — {{ cards[0].set_name if cards }}
+      </span>
+    {% endif %}
+  </h1>
+  <a href="{{ url_for('web.trigger_set_scrape', game=game, set_code=set_code) }}"
+     class="btn btn-warning btn-sm"
+     onclick="return confirm('Re-scrape {{ set_code }}?')">
+    Re-scrape set
+  </a>
+  <button class="btn btn-secondary btn-sm" onclick="exportCSV('{{ game }}')">
+    Re-export CSV
+  </button>
+</div>
+
+{% if last_run %}
+<div class="panel" style="padding:0.75rem 1rem;">
+  <div class="flex gap items-center" style="flex-wrap:wrap;">
+    <span class="muted" style="font-size:0.78rem;">Last scrape:</span>
+    <span class="badge badge-{{ 'success' if last_run.status == 'success' else 'error' if last_run.status == 'error' else 'running' }}">
+      {{ last_run.status }}
+    </span>
+    <span class="muted" style="font-size:0.78rem;">
+      {{ last_run.started_at.strftime('%Y-%m-%d %H:%M UTC') if last_run.started_at }}
+      &mdash;
+      {{ last_run.cards_new }} new, {{ last_run.cards_updated }} updated
+    </span>
+    {% if last_run.error_msg %}
+      <span style="color:#cf6679;font-size:0.78rem;">{{ last_run.error_msg }}</span>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Search bar -->
+<form method="GET" class="search-bar">
+  <input type="text" name="q" placeholder="Search name, number, rarity…" value="{{ search }}">
+  <input type="hidden" name="per_page" value="{{ per_page }}">
+  <button type="submit" class="btn btn-primary btn-sm">Search</button>
+  {% if search %}
+    <a href="{{ url_for('web.set_detail', game=game, set_code=set_code) }}" class="btn btn-secondary btn-sm">Clear</a>
+  {% endif %}
+</form>
+
+<!-- Stats -->
+<div class="stat-grid">
+  <div class="stat">
+    <div class="val">{{ pagination.total }}</div>
+    <div class="lbl">rows</div>
+  </div>
+  <div class="stat">
+    <div class="val">{{ pagination.pages }}</div>
+    <div class="lbl">pages</div>
+  </div>
+</div>
+
+<!-- Card table -->
+<div class="panel" style="padding:0;overflow-x:auto;">
+  <table>
+    <thead>
+      <tr>
+        <th></th>
+        <th>#</th>
+        <th>Name</th>
+        <th>Variant</th>
+        <th>Rarity</th>
+        <th>Illustrator</th>
+        <th class="text-right">Price USD</th>
+        <th>Overrides</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for card in cards %}
+      <tr class="{{ 'overridden' if card.override_fields else '' }}">
+        <td style="width:44px;">
+          {% if card.image_url %}
+            <img src="{{ card.image_url }}" alt="{{ card.name }}" class="card-thumb"
+                 loading="lazy" onerror="this.style.display='none'">
+          {% endif %}
+        </td>
+        <td><code style="font-size:0.8rem;">{{ card.number }}</code></td>
+        <td>{{ card.name }}</td>
+        <td>
+          <span class="badge badge-info">{{ card.variant }}</span>
+        </td>
+        <td class="muted">{{ card.rarity or '—' }}</td>
+        <td class="muted" style="font-size:0.8rem;">{{ card.illustrator or '—' }}</td>
+        <td class="text-right">
+          {% if card.price_usd is not none %}
+            ${{ "%.2f"|format(card.price_usd) }}
+          {% else %}
+            <span class="muted">—</span>
+          {% endif %}
+        </td>
+        <td>
+          {% for field in card.override_fields %}
+            <span class="badge badge-override">{{ field }}</span>
+          {% endfor %}
+        </td>
+        <td class="text-right">
+          <a href="{{ url_for('web.card_edit', card_id=card.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+        </td>
+      </tr>
+      {% endfor %}
+      {% if not cards %}
+      <tr><td colspan="9" style="text-align:center;padding:2rem;" class="muted">No cards found.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+{% if pagination.pages > 1 %}
+<div class="pagination">
+  {% if pagination.has_prev %}
+    <a href="{{ url_for('web.set_detail', game=game, set_code=set_code, page=pagination.prev_num, per_page=per_page, q=search) }}">‹ Prev</a>
+  {% endif %}
+
+  {% for p in pagination.iter_pages(left_edge=2, left_current=2, right_current=2, right_edge=2) %}
+    {% if p %}
+      {% if p == pagination.page %}
+        <span class="current">{{ p }}</span>
+      {% else %}
+        <a href="{{ url_for('web.set_detail', game=game, set_code=set_code, page=p, per_page=per_page, q=search) }}">{{ p }}</a>
+      {% endif %}
+    {% else %}
+      <span class="muted">…</span>
+    {% endif %}
+  {% endfor %}
+
+  {% if pagination.has_next %}
+    <a href="{{ url_for('web.set_detail', game=game, set_code=set_code, page=pagination.next_num, per_page=per_page, q=search) }}">Next ›</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<div id="export-msg" style="display:none;margin-top:0.75rem;font-size:0.8rem;color:#4caf88;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function exportCSV(game) {
+  fetch('/api/export/' + game, {method: 'POST'})
+    .then(r => r.json())
+    .then(data => {
+      const el = document.getElementById('export-msg');
+      if (data.ok) {
+        el.textContent = 'Exported ' + data.sets_exported + ' sets.';
+      } else {
+        el.textContent = 'Export error: ' + data.error;
+        el.style.color = '#cf6679';
+      }
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 4000);
+    });
+}
+</script>
+{% endblock %}

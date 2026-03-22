@@ -1,0 +1,31 @@
+# Secrets
+.env
+
+# SQLite database
+instance/tcg.db
+instance/*.db
+
+# CSV output (monitored by TCGHoard — not tracked in git)
+output/*/
+!output/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.eggs/
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
